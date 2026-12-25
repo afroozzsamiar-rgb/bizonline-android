@@ -1,69 +1,16 @@
 
-name: Build BizOnline APK
-
-on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Find and Extract Android ZIP
-        run: |
-          mkdir -p android-project
-          ZIP_FILE=""
-          for f in *.zip; do
-            [ -f "$f" ] || continue
-            if unzip -Z1 "$f" | grep -qE '(^|/)app/build.gradle.kts$'; then
-              ZIP_FILE="$f"
-              break
-            fi
-          done
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Android project ZIP not found"
-            ls -la
-            exit 1
-          fi
-          echo "Using ZIP: $ZIP_FILE"
-          unzip -o "$ZIP_FILE" -d android-project
-
       - name: Fix Java Kotlin Compatibility
         run: |
           APP_GRADLE=$(find android-project -type f -path "*/app/build.gradle.kts" | head -n 1)
           test -n "$APP_GRADLE"
-          sed -i 's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g' "$APP_GRADLE"
-          echo "Fixed: $APP_GRADLE"
-          cat "$APP_GRADLE"
+          cat >> "$APP_GRADLE" <<'EOF'
 
-      - name: Build APK
-        run: |
-          SETTINGS=$(find android-project -type f \( -name settings.gradle.kts -o -name settings.gradle \) | head -n 1)
-          test -n "$SETTINGS"
-          PROJECT_DIR=$(dirname "$SETTINGS")
-          cd "$PROJECT_DIR"
-          gradle :app:assembleDebug
+          tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+              sourceCompatibility = "17"
+              targetCompatibility = "17"
+          }
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: BizOnline-APK
-          path: android-project/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+              kotlinOptions.jvmTarget = "17"
+          }
+          EOF
