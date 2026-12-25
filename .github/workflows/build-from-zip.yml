@@ -1,4 +1,9 @@
-
+      - name: Fix Java Kotlin Version
+        run: |
+          APP_GRADLE=$(find android-project -path "*/app/build.gradle.kts" | head -n 1)
+          test -n "$APP_GRADLE"
+          sed -i 's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g' "$APP_GRADLE"
+          cat "$APP_GRADLE"
 name: Build BizOnline APK
 
 on:
